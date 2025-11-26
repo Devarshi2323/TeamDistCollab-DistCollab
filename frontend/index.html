@@ -1,0 +1,311 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>DistCollab – Real-Time Collaboration</title>
+
+  <style>
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #f5f7fa;
+      margin: 0;
+      padding: 20px;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    body.dark {
+      background: #1e1e1e;
+      color: #e0e0e0;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 25px;
+      color: #333;
+    }
+
+    body.dark h1 { color: #e0e0e0; }
+
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 25px;
+      max-width: 1250px;
+      margin: auto;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+      transition: background 0.3s, color 0.3s;
+    }
+
+    body.dark .card {
+      background: #2a2a2a;
+      color: #e0e0e0;
+    }
+
+    .card h2 { margin-top: 0; }
+    body.dark .card h2 { color: #cfcfcf; }
+
+    input, textarea, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 8px;
+      border-radius: 6px;
+      border: 1px solid #bbb;
+      font-size: 14px;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    body.dark input, body.dark textarea {
+      background: #333;
+      color: #eee;
+      border: 1px solid #666;
+    }
+
+    button {
+      background: #0066ff;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+    }
+    button:hover { background: #0052cc; }
+
+    #doc-list li {
+      background: #eef2ff;
+      margin: 6px 0;
+      padding: 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    body.dark #doc-list li { background: #3a3a3a; color: #ddd; }
+
+    #doc-list li.selected {
+      background: #cdd7ff;
+      border-left: 5px solid #0044cc;
+    }
+    body.dark #doc-list li.selected {
+      background: #555;
+      border-left: 5px solid #888;
+    }
+
+    #chat-box {
+      height: 260px;
+      background: #f8f9fb;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      padding: 10px;
+      overflow-y: auto;
+    }
+
+    body.dark #chat-box {
+      background: #333;
+      border-color: #555;
+    }
+
+    .chat-msg {
+      padding: 6px 8px;
+      margin-bottom: 6px;
+      border-radius: 6px;
+      background: #e3e9ff;
+    }
+    body.dark .chat-msg {
+      background: #444;
+      color: #ddd;
+    }
+
+    .button-row { display: flex; gap: 10px; }
+
+    .btn-delete { background: #ff3b3b; }
+    .btn-delete:hover { background: #cc0000; }
+
+    /* Dark mode toggle */
+    #dark-toggle {
+      position: fixed;
+      top: 10px;
+      right: 0px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: #222;
+      color: white;
+      font-size: 13px;
+      cursor: pointer;
+      z-index: 9999; /* stays above everything */
+    }
+
+  </style>
+</head>
+
+<body>
+  <button id="dark-toggle" onclick="toggleDark()">🌙 Dark Mode</button>
+
+  <h1>DistCollab – Real-Time Collaborative System</h1>
+
+  <div class="container">
+
+    <!-- DOCUMENT PANEL -->
+    <div class="card">
+      <h2>📄 Document Manager</h2>
+
+      <input id="search-docs" placeholder="Search documents..." oninput="filterDocs()" />
+
+      <input id="doc-title" placeholder="Document Title" />
+      <textarea id="doc-content" rows="4" placeholder="Write content here..."></textarea>
+
+      <div class="button-row">
+        <button id="btn-save" onclick="saveDoc()">Create Document</button>
+        <button class="btn-delete" onclick="deleteDoc()">Delete</button>
+      </div>
+
+      <h3 style="margin-top:20px;">Existing Documents</h3>
+      <ul id="doc-list"></ul>
+    </div>
+
+    <!-- CHAT PANEL -->
+    <div class="card">
+      <h2>💬 Team Chat</h2>
+
+      <input id="chat-username" placeholder="Enter your username..." />
+
+      <div id="chat-box"></div>
+
+      <input id="chat-msg" placeholder="Type your message..." />
+      <button onclick="sendMsg()">Send Message</button>
+    </div>
+
+  </div>
+
+<script>
+  const API = "http://localhost:8080";
+  let selectedId = null;
+  let allDocs = [];
+
+  function toggleDark() {
+    document.body.classList.toggle("dark");
+  }
+
+  // DOCUMENTS
+  async function loadDocs() {
+    const res = await fetch(API + "/api/documents");
+    allDocs = await res.json();
+    displayDocs(allDocs);
+  }
+
+  function displayDocs(list) {
+    const ul = document.getElementById("doc-list");
+    ul.innerHTML = "";
+
+    list.forEach(doc => {
+      const li = document.createElement("li");
+      li.textContent = doc.title;
+      li.onclick = () => selectDoc(doc, li);
+
+      if (doc._id === selectedId) li.classList.add("selected");
+      ul.appendChild(li);
+    });
+  }
+
+  function filterDocs() {
+    const text = document.getElementById("search-docs").value.toLowerCase();
+    const filtered = allDocs.filter(d => d.title.toLowerCase().includes(text));
+    displayDocs(filtered);
+  }
+
+  function selectDoc(doc, li) {
+    selectedId = doc._id;
+    document.getElementById("doc-title").value = doc.title;
+    document.getElementById("doc-content").value = doc.content;
+    document.getElementById("btn-save").textContent = "Update Document";
+
+    document.querySelectorAll("#doc-list li").forEach(li => li.classList.remove("selected"));
+    li.classList.add("selected");
+  }
+
+  async function saveDoc() {
+    const title = document.getElementById("doc-title").value.trim();
+    const content = document.getElementById("doc-content").value;
+
+    if (!title) return alert("Please enter document title");
+
+    if (!selectedId) {
+      await fetch(API + "/api/documents", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ title, content })
+      });
+    } else {
+      await fetch(API + `/api/documents/${selectedId}`, {
+        method: "PUT",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ title, content })
+      });
+    }
+
+    clearForm();
+    loadDocs();
+  }
+
+  async function deleteDoc() {
+    if (!selectedId) return alert("Select a document to delete.");
+
+    await fetch(API + `/api/documents/${selectedId}`, { method: "DELETE" });
+
+    clearForm();
+    loadDocs();
+  }
+
+  function clearForm() {
+    selectedId = null;
+    document.getElementById("doc-title").value = "";
+    document.getElementById("doc-content").value = "";
+    document.getElementById("btn-save").textContent = "Create Document";
+  }
+
+  // CHAT
+  async function loadChat() {
+    const res = await fetch(API + "/api/chat/history");
+    const data = await res.json();
+    const messages = data.messages; // FIXED
+
+    const box = document.getElementById("chat-box");
+    box.innerHTML = "";
+
+    messages.forEach(m => {
+      const div = document.createElement("div");
+      div.className = "chat-msg";
+      div.textContent = `${m.user}: ${m.text}`;
+      box.appendChild(div);
+    });
+
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function sendMsg() {
+    const msg = document.getElementById("chat-msg").value.trim();
+    const user = document.getElementById("chat-username").value.trim() || "guest";
+
+    if (!msg) return;
+
+    document.getElementById("chat-msg").value = "";
+
+    await fetch(API + "/api/chat/send", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ text: msg, user })
+    });
+
+    loadChat();
+  }
+
+  loadDocs();
+  loadChat();
+  setInterval(loadChat, 2000);
+</script>
+
+</body>
+</html>
